@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: tig-quran-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: quran_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./data:/docker-entrypoint-initdb.d
+    networks:
+      - quran-network
+
+  sqlite-manager:
+    image: python:3.13-slim
+    container_name: tig-quran-sqlite
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - sqlite_data:/app/data
+      - ./data:/app/source_data:ro
+      - .:/app/project:ro
+    environment:
+      - SQLITE_DB_PATH=/app/data/quran.db
+    command: >
+      sh -c "
+        pip install sqlite3-web aiosqlite &&
+        sqlite-web /app/data/quran.db --host 0.0.0.0 --port 8080
+      "
+    ports:
+      - "8080:8080"
+    networks:
+      - quran-network
+    depends_on:
+      - mongodb
+
+volumes:
+  mongodb_data:
+  sqlite_data:
+
+networks:
+  quran-network:
+    driver: bridge
